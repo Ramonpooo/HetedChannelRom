@@ -2,6 +2,9 @@ from dataclasses import dataclass
 
 import sympy as sp
 
+from heatedchannelrom.parameters import Params
+from heatedchannelrom.symbols import ParameterSymbols
+
 
 @dataclass(frozen=True)
 class DynamicSymbols:
@@ -30,4 +33,31 @@ class DynamicSymbols:
             s2=sp.Function("s2")(t),
             vinlet=sp.Function("vinlet")(t),
             mu=sp.Function("mu")(t),
+        )
+
+
+@dataclass(frozen=True)
+class physical_state_functions:
+    """This clas contains the symbolic functions representing the physical state of
+    the system, namely, h(t,z) the enthalpy [], The volumetric Flow j(t,z),x(t,z) the equilibrium quality
+    alpha(t,z) the void fraction rho_m(t,z) the mass density of the mixture[], v_m(t,z) the velocity
+    of the mixture
+    """
+
+    h: sp.Expr
+    x: sp.Expr
+    alpha: sp.Expr
+    rho_m: sp.Expr
+    v_m: sp.Expr
+
+    @classmethod
+    def create(cls) -> "physical_state_functions":
+        S = DynamicSymbols.create()
+        P = ParameterSymbols(Params)
+        return cls(
+            h=P.h_inlet + S.a1 * S.z + S.a2 * S.z**2,
+            x=P.N_rho * P.Nr * (S.s1 * (S.z - S.mu) + S.s2 * (S.z - S.mu) ** 2),
+            alpha=S.z,
+            rho_m=S.z,
+            v_m=S.z,
         )

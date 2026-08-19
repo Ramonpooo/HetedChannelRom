@@ -31,3 +31,5 @@ class Params(BaseModel):
     Nf_1phi: float = Field(default=2.8, description="Friction number in the one-phase region[-]")
     Nf_2phi: float = Field(default=5.6, description="Friction number in the two-phase region[-]")
     V_gj: float = Field(default=5.6, description="Void drift velocity[-]")
+    h_inlet: float = Field(default=1.0, description="Enthalpy at the entry of the channel [J/Kg]")
+    # Warning h_inlet is not acurate and has to be claculated later if is going to be used as a value
