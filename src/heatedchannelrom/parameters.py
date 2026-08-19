@@ -12,12 +12,10 @@
 
 ######## 0. Importing packages ########
 
-import numpy as np
-
 from pydantic import BaseModel, Field
 
 
-class params(BaseModel):
+class Params(BaseModel):
     N_rho: float = Field(
         default=0.05120,
         ge=0,
@@ -28,16 +26,8 @@ class params(BaseModel):
         ge=0.0,
         description="Ratio between liquid density and delta fluid-gas density[-]",
     )
-    C0: float = Field(
-        default=1.00, description="radially void distribution parameter[-]"
-    )
+    C0: float = Field(default=1.00, description="radially void distribution parameter[-]")
     Fr: float = Field(default=0.03333, description="Froude number[-]")
-    Nf_1phi: float = Field(
-        default=2.8, description="Friction number in the one-phase region[-]"
-    )
-    Nf_2phi: float = Field(
-        default=5.6, description="Friction number in the two-phase region[-]"
-    )
-    V_gj: float = Field(
-        default=5.6, description="Void drift velocity[-]"
-    )
+    Nf_1phi: float = Field(default=2.8, description="Friction number in the one-phase region[-]")
+    Nf_2phi: float = Field(default=5.6, description="Friction number in the two-phase region[-]")
+    V_gj: float = Field(default=5.6, description="Void drift velocity[-]")

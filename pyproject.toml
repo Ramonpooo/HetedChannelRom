@@ -10,11 +10,19 @@ dependencies = [
     "numpy>=2.5.2",
     "pydantic>=2.13.4",
     "scipy>=1.18.0",
+    "sympy>=1.14.0",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
 
 [build-system]
 requires = ["uv_build>=0.9.10,<0.10.0"]
