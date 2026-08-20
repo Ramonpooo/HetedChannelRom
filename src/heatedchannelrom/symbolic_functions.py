@@ -37,8 +37,8 @@ class DynamicSymbols:
             s2=sp.Function("s2")(t),
             vinlet=sp.Function("vinlet")(t),
             mu=sp.Function("mu")(t),
-            N_pch_1phi=sp.Function("N_sub_1phi")(t),
-            N_pch_2phi=sp.Function("N_sub_2phi")(t),
+            N_pch_1phi=sp.Function("N_pch_1phi")(t),
+            N_pch_2phi=sp.Function("N_pch_2phi")(t),
         )
 
 
@@ -81,7 +81,7 @@ class PhysicalStateFunctions:
 
         G = (j * P.N_rho * P.Nr) / (x + P.N_rho * P.Nr)
 
-        rho_m = sp.Function("rho_m")(S.t, S.z)
+        rho_m = 1 - alpha / P.Nr
 
         v_m = sp.Function("v_m")(S.t, S.z)
 
