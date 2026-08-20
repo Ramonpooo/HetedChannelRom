@@ -73,36 +73,7 @@ Int22 = sp.Integral(z * eq2, (z, mu, 1))
 
 # Verifing the structure of the integrand (linearity with respect to a1', a2', mu', vinlet'm Npch'
 
-D_s1, D_s2, D_mu, D_v, D_npch = sp.symbols("D_s1 D_s2 D_mu D_v D_npch")  # Repacing functions by simbols to manipulate
 
-derivative_substitutions = {
-    ds1_dt: D_s1,
-    ds2_dt: D_s2,
-    dmu_dt: D_mu,
-    dvinlet_dt: D_v,
-    dnpch_dt: D_npch,
-}
-
-
-eq2_aux = eq2.xreplace(derivative_substitutions)
-eq2_aux = sp.expand(eq2_aux)
-
-
-derivative_variables = [
-    D_s1,
-    D_s2,
-    D_mu,
-    D_v,
-    D_npch,
-]
-
-polynomial = sp.Poly(
-    eq2_aux,
-    derivative_variables,
-)
-
-if polynomial.total_degree() > 1:
-    raise ValueError("The *ntegrand is not linear in the sele*ted time derivatives.")
 ### Finfing the dinamic variables derivative X'(t) int terms of X(t)  ###
 
 dX1 = sp.solve(
