@@ -1,8 +1,8 @@
 import sympy as sp
 
-from heatedchannelrom.symbolic_functions import PhysicalStateFunctions, DynamicSymbols
-from heatedchannelrom.symbols import ParameterSymbols
 from heatedchannelrom.parameters import Params
+from heatedchannelrom.symbolic_functions import DynamicSymbols, PhysicalStateFunctions
+from heatedchannelrom.symbols import ParameterSymbols
 
 
 def test_physical_state_symbolic():
