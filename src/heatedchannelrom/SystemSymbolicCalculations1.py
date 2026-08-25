@@ -54,67 +54,13 @@ j = f.j
 ### 1.Defining basic governing equations ###
 
 eq1 = sp.diff(h, t) + vinlet * sp.diff(h, z) - N_rho * Nr * N_pch_1phi  # Conservation of energy in the 1 phase
-eq2 = sp.diff(alpha, t) + (C0 * j + V_gj) * sp.diff(alpha, z)
 
-# First will verfy if the eq2 term is a polynomial of degrée one on the variables s1', s2', mu', vinlet'm Npch'
-
-D_s1, D_s2, D_mu, D_v, D_npch = sp.symbols("D_s1 D_s2 D_mu D_v D_npch")  # Repacing functions by simbols to manipulate
-
-derivative_substitutions = {
-    ds1_dt: D_s1,
-    ds2_dt: D_s2,
-    dmu_dt: D_mu,
-    dvinlet_dt: D_v,
-    dnpch_dt: D_npch,
-}
-
-
-eq2_aux = eq2.xreplace(derivative_substitutions)
-eq2_aux = sp.expand(eq2_aux)
-
-derivative_variables = [
-    D_s1,
-    D_s2,
-    D_mu,
-    D_v,
-    D_npch,
-]
-
-variable_names = ", ".join(str(variable) for variable in derivative_variables)
-
-
-polynomial_derivatives = sp.Poly(
-    eq2_aux,
-    derivative_variables,
-    domain="EX",
-)
-
-print(f"The polinomial on the variables({variable_names}) is of degree:{polynomial_derivatives.total_degree()}")
-
-for variable in derivative_variables:
-    print(
-        f"Degree in {variable}:",
-        polynomial_derivatives.degree(variable),
-    )
-
-for variable in derivative_variables:
-    coefficient = polynomial_derivatives.coeff_monomial(variable)
-
-    print(f"\nCoefficient of {variable}:")
-    sp.pprint(coefficient)
 ### 2. Symbolic integration ###
 
 # Energy balance equation in the 1phase
 
 Int11 = sp.integrate(eq1, (z, 0, mu))  # Integrating eq1 against constant function 1 (weighted residual procedure)
 Int12 = sp.integrate(z * eq1, (z, 0, mu))  # Integrating eq1 against constant function z (weighted residual procedure)
-
-# Drift flux equations in the 2phase
-
-Int21 = sp.Integral(eq2, (z, mu, 1))
-Int22 = sp.Integral(z * eq2, (z, mu, 1))
-
-# Verifing the structure of the integrand (linearity with respect to a1', a2', mu', vinlet'm Npch'
 
 
 ### Finfing the dinamic variables derivative X'(t) int terms of X(t)  ###
@@ -131,3 +77,5 @@ dX1 = sp.solve(
     dict=True,
     simplify=True,
 )
+
+sp.pprint(dX1)
