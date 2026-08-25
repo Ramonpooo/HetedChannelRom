@@ -83,7 +83,7 @@ class PhysicalStateFunctions:
 
         rho_m = 1 - alpha / P.Nr
 
-        v_m = sp.Function("v_m")(S.t, S.z)
+        v_m = j + (P.V_gj + (P.C0 - 1) * j) * (1 - 1 / rho_m)
 
         return cls(
             h=h,

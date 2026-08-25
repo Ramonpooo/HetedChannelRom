@@ -1,5 +1,4 @@
 ### Imports ###
-import numpy as np
 import sympy as sp
 
 from heatedchannelrom.parameters import Params
