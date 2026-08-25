@@ -53,10 +53,9 @@ j = f.j
 
 ### 1.Defining basic governing equations ###
 
-eq1 = sp.diff(h, t) + vinlet * sp.diff(h, z) - N_rho * Nr * N_pch_1phi  # Conservation of energy in the 1 phase
-eq2 = sp.diff(alpha, t) + (C0 * j + V_gj) * sp.diff(alpha, z)
+eq2 = sp.diff(alpha, t) + (C0 * j + V_gj) * sp.diff(alpha, z) - N_pch_2phi * (Nr - C0 * alpha)
 
-# First will verfy if the eq2 term is a polynomial of degrée one on the variables s1', s2', mu', vinlet'm Npch'
+### 2. First will verfy if the eq2 term is a polynomial of degrée one on the variables s1', s2', mu', vinlet'm Npch'
 
 D_s1, D_s2, D_mu, D_v, D_npch = sp.symbols("D_s1 D_s2 D_mu D_v D_npch")  # Replacing functions by simbols to manipulate
 
@@ -97,40 +96,63 @@ for variable in derivative_variables:
         polynomial_derivatives.degree(variable),
     )
 
-# printing selected coeficients
 
-selected_variable = D_s1
-coef_s1_eq2_w1 = polynomial_derivatives.coeff_monomial(selected_variable)
-
-print(f"\nCoefficient of {selected_variable}:")
-sp.pprint(coef_s1_eq2_w1)
-
-### 2. Symbolic integration ###
-
-# Energy balance equation in the 1phase
-
-Int11 = sp.integrate(eq1, (z, 0, mu))  # Integrating eq1 against constant function 1 (weighted residual procedure)
-Int12 = sp.integrate(z * eq1, (z, 0, mu))  # Integrating eq1 against constant function z (weighted residual procedure)
-
-# Drift flux equations in the 2phase
-
-Int21 = sp.Integral(eq2, (z, mu, 1))
-Int22 = sp.Integral(z * eq2, (z, mu, 1))
-
-# Verifing the structure of the integrand (linearity with respect to a1', a2', mu', vinlet'm Npch'
+### 3. Wheited residuals and solving s1' and s2' in terms of the rest of the variables
 
 
-### Finfing the dinamic variables derivative X'(t) int terms of X(t)  ###
+coefficient_D_s1 = polynomial_derivatives.coeff_monomial(D_s1)
+coefficient_D_s2 = polynomial_derivatives.coeff_monomial(D_s2)
+coefficient_D_mu = polynomial_derivatives.coeff_monomial(D_mu)
+coefficient_D_v = polynomial_derivatives.coeff_monomial(D_v)
+coefficient_D_npch = polynomial_derivatives.coeff_monomial(D_npch)
 
-dX1 = sp.solve(
-    [
-        sp.Eq(Int11, 0),
-        sp.Eq(Int12, 0),
-    ],
-    [
-        da1_dt,
-        da2_dt,
-    ],
-    dict=True,
-    simplify=True,
+independent_term = polynomial_derivatives.coeff_monomial(1)
+
+A11 = sp.Integral(
+    coefficient_D_s1,
+    (z, mu, 1),
 )
+
+A12 = sp.Integral(
+    coefficient_D_s2,
+    (z, mu, 1),
+)
+
+A21 = sp.Integral(
+    z * coefficient_D_s1,
+    (z, mu, 1),
+)
+
+A22 = sp.Integral(
+    z * coefficient_D_s2,
+    (z, mu, 1),
+)
+
+A = sp.Matrix(
+    [
+        [A11, A12],
+        [A21, A22],
+    ]
+)
+
+B1 = (
+    sp.Integral(coefficient_D_mu, (z, mu, 1)) * dmu_dt
+    + sp.Integral(coefficient_D_v, (z, mu, 1)) * dvinlet_dt
+    + sp.Integral(coefficient_D_npch, (z, mu, 1)) * dnpch_dt
+    + sp.Integral(independent_term, (z, mu, 1))
+)
+
+B2 = (
+    sp.Integral(z * coefficient_D_mu, (z, mu, 1)) * dmu_dt
+    + sp.Integral(z * coefficient_D_v, (z, mu, 1)) * dvinlet_dt
+    + sp.Integral(z * coefficient_D_npch, (z, mu, 1)) * dnpch_dt
+    + sp.Integral(z * independent_term, (z, mu, 1))
+)
+
+B = sp.Matrix([B1, B2])
+
+det_A = A11 * A22 - A12 * A21
+
+ds1_expr = (A12 * B[1] - A22 * B[0]) / det_A
+
+ds2_expr = (A21 * B[0] - A11 * B[1]) / det_A
