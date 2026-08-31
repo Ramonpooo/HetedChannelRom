@@ -28,12 +28,13 @@ class Params(BaseModel):
     )
     C0: float = Field(default=1.00, description="radially void distribution parameter[-]")
     Fr: float = Field(default=0.03333, description="Froude number[-]")
-    Nf_1phi: float = Field(default=2.8, description="Friction number in the one-phase region[-]")
-    Nf_2phi: float = Field(default=5.6, description="Friction number in the two-phase region[-]")
-    Npch_1phi0: float = Field(default=10.0, description="One-phase change number reference value[-]")
-    Npch_2phi0: float = Field(default=10.0, description="Two-phase change number reference value[-]")
+    N_pch: float = Field(default=10.0, description="One-phase change number reference value[-]")
+    N1: float = Field(default=1.0, description="Constant N1")
+    N2: float = Field(default=1.0, description="Constant N2")
     V_gj: float = Field(default=5.6, description="Void drift velocity[-]")
+    h_sat: float = Field(default=2.0, description="Saturation enthalpy [J/Kg]")
     h_inlet: float = Field(default=1.0, description="Enthalpy at the entry of the channel [J/Kg]")
+    rho_inlet: float = Field(default=1.0, description="Denssity at the entry of the channel [J/Kg]")
     """
     Warning h_inlet is not acurate and has to be claculated later if is going to throuth an instance of the class used as a value
     """

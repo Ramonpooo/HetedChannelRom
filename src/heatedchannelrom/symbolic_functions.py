@@ -15,14 +15,10 @@ class DynamicSymbols:
     t: sp.Symbol
     z: sp.Symbol
 
-    a1: sp.Expr
-    a2: sp.Expr
-    s1: sp.Expr
-    s2: sp.Expr
+    a: sp.Expr
+    s: sp.Expr
     vinlet: sp.Expr
     mu: sp.Expr
-    N_pch_1phi: sp.Expr
-    N_pch_2phi: sp.Expr
 
     @classmethod
     def create(cls) -> DynamicSymbols:
@@ -31,14 +27,10 @@ class DynamicSymbols:
         return cls(
             t=t,
             z=z,
-            a1=sp.Function("a1")(t),
-            a2=sp.Function("a2")(t),
-            s1=sp.Function("s1")(t),
-            s2=sp.Function("s2")(t),
+            a=sp.Function("s")(t),
+            s=sp.Function("s")(t),
             vinlet=sp.Function("vinlet")(t),
             mu=sp.Function("mu")(t),
-            N_pch_1phi=sp.Function("N_pch_1phi")(t),
-            N_pch_2phi=sp.Function("N_pch_2phi")(t),
         )
 
 
@@ -56,10 +48,11 @@ class PhysicalStateFunctions:
     """
 
     h: sp.Expr
-    j: sp.Expr
+    rho: sp.Expr
+    v: sp.Expr
     x: sp.Expr
+    j: sp.Expr
     alpha: sp.Expr
-    G: sp.Expr
     rho_m: sp.Expr
     v_m: sp.Expr
 
@@ -68,18 +61,17 @@ class PhysicalStateFunctions:
         S = DynamicSymbols.create()
         P = ParameterSymbols(Params)
 
-        h = P.h_inlet + S.a1 * S.z + S.a2 * S.z**2
+        h = (P.h_sat - P.h_inlet) * S.z / S.mu + P.h_inlet
 
-        x = P.N_rho * P.Nr * (S.s1 * (S.z - S.mu) + S.s2 * (S.z - S.mu) ** 2)
+        rho = P.N1 - P.N2 * h
 
-        j = S.vinlet + S.N_pch_2phi * (S.z - S.mu)
+        v = P.rho_inlet * S.vinlet / rho
 
-        alpha_homo = (x * P.Nr) / (x + P.N_rho * P.Nr)  # Formula after (11)
-        alpha_corr = (x * P.Nr) / ((x + P.N_rho * P.Nr) * (P.C0 * j + P.V_gj))
+        x = S.s * (S.z - S.mu)
 
-        alpha = (1 / P.C0) * (alpha_homo - P.V_gj * alpha_corr)
+        j = P.rho_inlet * S.vinlet + P.N_pch * (S.z - S.mu)
 
-        G = (j * P.N_rho * P.Nr) / (x + P.N_rho * P.Nr)
+        alpha = j / (P.C0 * j + P.V_gj) * x * P.Nr / (x + P.N_rho * P.Nr)
 
         rho_m = 1 - alpha / P.Nr
 
@@ -87,9 +79,10 @@ class PhysicalStateFunctions:
 
         return cls(
             h=h,
+            rho=rho,
+            v=v,
             x=x,
             j=j,
-            G=G,
             alpha=alpha,
             rho_m=rho_m,
             v_m=v_m,
