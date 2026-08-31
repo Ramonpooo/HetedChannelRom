@@ -1,6 +1,5 @@
 ### Imports ###
 import sympy as sp
-from sympy.solvers.solveset import NonlinearError
 
 from heatedchannelrom.parameters import Params
 from heatedchannelrom.symbolic_functions import DynamicSymbols, PhysicalStateFunctions
