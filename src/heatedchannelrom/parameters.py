@@ -188,3 +188,44 @@ class Params(BaseModel):
             return None
 
         return self.dimensional.delta_p_ext / (self.dimensional.rho_f * self.dimensional.v_0**2)
+
+    # ---------------------------------------------------------------
+    # K coeficients of the non-dimentional model
+    # ---------------------------------------------------------------
+    @computed_field
+    @property
+    def K1(self) -> float:
+        """K1 coefficient [-]."""
+        return self.dimensional.N_f_1phi
+
+    @computed_field
+    @property
+    def K2(self) -> float:
+        """K2 coefficient [-]."""
+        return self.dimensional.L_ch * self.dimensional.gravity / self.dimensional.v_0**2
+
+    @computed_field
+    @property
+    def K3(self) -> float:
+        """K3 coefficient [-]."""
+        return self.N_rho * self.Nr * self.N_pch
+
+    @computed_field
+    @property
+    def K4(self) -> float:
+        """K4 coefficient [-]."""
+        return self.dimensional.N_f_2phi
+
+    @computed_field
+    @property
+    def K5(self) -> float:
+        """K5 coefficient [-]."""
+        return self.K2
+
+    @computed_field
+    @property
+    def K6(self) -> float:
+        """K6 coefficient [-]."""
+        return (self.dimensional.rho_g * self.dimensional.V_gj_dimensional**2) / (
+            self.dimensional.rho_f * self.dimensional.v_0**2
+        )

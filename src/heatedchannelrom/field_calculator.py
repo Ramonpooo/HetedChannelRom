@@ -6,6 +6,7 @@ from scipy import integrate
 from heatedchannelrom.parameters import Params
 from heatedchannelrom.symbolic_functions import DynamicSymbols, PhysicalStateFunctions
 from heatedchannelrom.symbols import ParameterSymbols
+from heatedchannelrom.physical_parameters import PhysicalParameters
 
 ### 0. Defining symolic objects from the problem's deinition clases
 
@@ -24,6 +25,15 @@ N_rho = p.N_rho
 Nr = p.Nr
 C0 = p.C0
 V_gj = p.V_gj
+
+# Adimentional sytem constants
+
+K1 = p.K1
+K2 = p.K2
+K3 = p.K3
+K4 = p.K4
+K5 = p.K5
+K6 = p.K6
 
 # Symbolic dynamic variables
 
@@ -94,13 +104,16 @@ print(D1Rm.atoms(sp.Function))
 
 ### Probando lambdfy
 
-numerical_params = Params()
+physical_parameters = PhysicalParameters(L_ch=1000.0, v_0=10.0, h_inlet=1000000.0, q_wall=10000, rho_inlet=1000.0)
+numerical_params = Params(dimensional=physical_parameters)
 arguments = (z, mu, vinlet, s)
 
 # Integrands in phase 1: z in [0, mu]
 phase1_integrands = {
     "G11": rho * D1V,
     "G12": rho * D2V,
+    "G13": 0.0,
+    "G14": rho * v * D4V + K1 * rho * v**2 + K2 * rho,
     "G21": D1H * (p.N1 - 2 * p.N2 * h),
 }
 
@@ -116,12 +129,16 @@ phase2_integrands = {
 
 
 def make_G(expr, phase):
+    expr = sp.sympify(expr)
     # Replace physical parameters by numerical values
     substitutions = {
         symbol: getattr(numerical_params, symbol.name)
         for symbol in expr.free_symbols
         if hasattr(numerical_params, symbol.name)
     }
+
+    bad = {k: v for k, v in substitutions.items() if v is None}
+    print("bad substitutions =", bad)
 
     expr = expr.subs(substitutions)
     integrand = sp.lambdify(arguments, expr, "numpy")
