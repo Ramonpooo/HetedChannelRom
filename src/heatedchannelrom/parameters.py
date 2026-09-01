@@ -12,29 +12,179 @@
 
 ######## 0. Importing packages ########
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field, ConfigDict
+from typing import Optional
+
+from heatedchannelrom.physical_parameters import PhysicalParameters
 
 
 class Params(BaseModel):
-    N_rho: float = Field(
-        default=0.05120,
-        ge=0,
-        description=" Ratio between gas density and delta fluid-gas density[-]",
-    )
-    Nr: float = Field(
-        default=1.05397,
-        ge=0.0,
-        description="Ratio between liquid density and delta fluid-gas density[-]",
-    )
-    C0: float = Field(default=1.00, description="radially void distribution parameter[-]")
-    Fr: float = Field(default=0.03333, description="Froude number[-]")
-    N_pch: float = Field(default=10.0, description="One-phase change number reference value[-]")
-    N1: float = Field(default=1.0, description="Constant N1")
-    N2: float = Field(default=1.0, description="Constant N2")
-    V_gj: float = Field(default=5.6, description="Void drift velocity[-]")
-    h_sat: float = Field(default=2.0, description="Saturation enthalpy [J/Kg]")
-    h_inlet: float = Field(default=1.0, description="Enthalpy at the entry of the channel [J/Kg]")
-    rho_inlet: float = Field(default=1.0, description="Denssity at the entry of the channel [J/Kg]")
     """
-    Warning h_inlet is not acurate and has to be claculated later if is going to throuth an instance of the class used as a value
+    Nondimensional parameters used by the reduced-order model.
+
+    Params contains one dimensional physical problem. If no dimensional
+    problem is supplied, the default physical problem is created
+    automatically.
     """
+
+    model_config = ConfigDict(
+        validate_assignment=True,
+        extra="forbid",
+    )
+
+    dimensional: PhysicalParameters = Field(
+        default_factory=PhysicalParameters,
+        description="Dimensional physical problem used by the ROM.",
+    )
+
+    # ---------------------------------------------------------------
+    # Density parameters
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def N_rho(self) -> float:
+        """Gas-to-liquid density ratio [-]."""
+        return self.dimensional.rho_g / self.dimensional.rho_f
+
+    @computed_field
+    @property
+    def Nr(self) -> float:
+        """Liquid-to-density-difference ratio [-]."""
+        return self.dimensional.rho_f / self.dimensional.delta_rho
+
+    # ---------------------------------------------------------------
+    # Drift-flux parameters
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def C0(self) -> float:
+        """Void distribution parameter [-]."""
+        return self.dimensional.C0
+
+    @computed_field
+    @property
+    def V_gj(self) -> Optional[float]:
+        """Nondimensional drift velocity [-]."""
+        if self.dimensional.v_0 is None:
+            return None
+
+        return self.dimensional.V_gj_dimensional / self.dimensional.v_0
+
+    # ---------------------------------------------------------------
+    # Reference-flow parameter
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def Fr(self) -> Optional[float]:
+        """Froude number [-]."""
+        if self.dimensional.v_0 is None:
+            return None
+
+        return self.dimensional.v_0**2 / (self.dimensional.gravity * self.dimensional.L_ch)
+
+    # ---------------------------------------------------------------
+    # Heating parameter
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def N_pch(self) -> Optional[float]:
+        """Phase-change number [-]."""
+        if self.dimensional.q_wall is None or self.dimensional.v_0 is None:
+            return None
+
+        return (
+            self.dimensional.q_wall
+            * self.dimensional.delta_rho
+            * self.dimensional.perimeter_to_area_ratio
+            * self.dimensional.L_ch
+            / (self.dimensional.delta_h_fg * self.dimensional.v_0 * self.dimensional.rho_g * self.dimensional.rho_f)
+        )
+
+    # ---------------------------------------------------------------
+    # Property-fit coefficients
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def N1(self) -> float:
+        """First nondimensional property-fit coefficient [-]."""
+        return self.dimensional.N1_dimensional / self.dimensional.rho_f
+
+    @computed_field
+    @property
+    def N2(self) -> float:
+        """Second nondimensional property-fit coefficient [-]."""
+        return self.dimensional.N2_dimensional * self.dimensional.delta_h_fg / self.dimensional.rho_f
+
+    # ---------------------------------------------------------------
+    # Thermodynamic conditions
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def h_sat(self) -> float:
+        """Nondimensional saturation enthalpy [-]."""
+        return self.dimensional.h_f / self.dimensional.delta_h_fg
+
+    @computed_field
+    @property
+    def h_inlet(self) -> Optional[float]:
+        """Nondimensional inlet enthalpy [-]."""
+        if self.dimensional.h_inlet is None:
+            return None
+
+        return self.dimensional.h_inlet / self.dimensional.delta_h_fg
+
+    @computed_field
+    @property
+    def rho_inlet(self) -> Optional[float]:
+        """Nondimensional inlet density [-]."""
+        if self.dimensional.rho_inlet is None:
+            return None
+
+        return self.dimensional.rho_inlet / self.dimensional.rho_f
+
+    # ---------------------------------------------------------------
+    # Friction and local losses
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def N_f_1phi(self) -> float:
+        """One-phase friction number [-]."""
+        return self.dimensional.N_f_1phi
+
+    @computed_field
+    @property
+    def N_f_2phi(self) -> float:
+        """Two-phase friction number [-]."""
+        return self.dimensional.N_f_2phi
+
+    @computed_field
+    @property
+    def K_in(self) -> float:
+        """Inlet local-loss coefficient [-]."""
+        return self.dimensional.K_in
+
+    @computed_field
+    @property
+    def K_ex(self) -> float:
+        """Exit local-loss coefficient [-]."""
+        return self.dimensional.K_ex
+
+    # ---------------------------------------------------------------
+    # External pressure difference
+    # ---------------------------------------------------------------
+
+    @computed_field
+    @property
+    def delta_p_ext(self) -> Optional[float]:
+        """Nondimensional external pressure difference [-]."""
+        if self.dimensional.delta_p_ext is None or self.dimensional.v_0 is None:
+            return None
+
+        return self.dimensional.delta_p_ext / (self.dimensional.rho_f * self.dimensional.v_0**2)
