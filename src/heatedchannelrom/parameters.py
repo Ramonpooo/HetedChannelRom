@@ -12,8 +12,9 @@
 
 ######## 0. Importing packages ########
 
-from pydantic import BaseModel, Field, computed_field, ConfigDict
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from heatedchannelrom.physical_parameters import PhysicalParameters
 

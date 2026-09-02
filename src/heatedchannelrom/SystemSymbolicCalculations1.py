@@ -1,6 +1,6 @@
 ### Imports ###
-import sympy as sp
 import numpy as np
+import sympy as sp
 from scipy import integrate
 
 from heatedchannelrom.parameters import Params
