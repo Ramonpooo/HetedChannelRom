@@ -128,7 +128,7 @@ class PhysicalParameters(BaseModel):
     )
 
     delta_p_ext: Optional[float] = Field(
-        default=10000.0,
+        default=None,
         ge=0.0,
         description="External pressure difference [Pa].",
     )

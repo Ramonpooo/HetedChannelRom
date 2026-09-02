@@ -14,7 +14,7 @@ from heatedchannelrom.symbolic_functions import (
 from heatedchannelrom.symbols import ParameterSymbols
 
 
-def F_creator():
+def F_creator(physical_parameters):
     ### 0. Defining symbolic objects from the problem's definition classes
 
     p = ParameterSymbols(Params)  # Problem physical constants
@@ -81,13 +81,6 @@ def F_creator():
     ### Testing lambdify
 
     # Creating adimensional parameters from physical parameter object
-    physical_parameters = PhysicalParameters(
-        L_ch=1000.0,
-        v_0=10.0,
-        h_inlet=1_000_000.0,
-        q_wall=10_000.0,
-        rho_inlet=1000.0,
-    )
 
     numerical_params = Params(dimensional=physical_parameters)
     arguments = (z, mu, vinlet, s)

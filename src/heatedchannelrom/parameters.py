@@ -105,6 +105,16 @@ class Params(BaseModel):
             / (self.dimensional.delta_h_fg * self.dimensional.v_0 * self.dimensional.rho_g * self.dimensional.rho_f)
         )
 
+    @computed_field
+    @property
+    def N_sub(self) -> Optional[float]:
+        """Subcooling number [-]."""
+        return (
+            (self.dimensional.h_f - self.dimensional.h_inlet)
+            * (self.dimensional.rho_f - self.dimensional.rho_g)
+            / ((self.dimensional.h_g - self.dimensional.h_f) * self.dimensional.rho_g)
+        )
+
     # ---------------------------------------------------------------
     # Property-fit coefficients
     # ---------------------------------------------------------------
