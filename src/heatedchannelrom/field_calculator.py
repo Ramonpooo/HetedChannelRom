@@ -108,7 +108,7 @@ D4Vm = sp.diff(v_m, z)
 print(D1Rm.free_symbols)
 print(D1Rm.atoms(sp.Function))
 
-### Probando lambdfy
+### Testing lambdify
 
 # Creating adimentional parameters from physical parameter object
 

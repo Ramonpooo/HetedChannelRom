@@ -1,0 +1,863 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,longtable,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\graphicspath{{../../results/}}
+
+% ---------------------------------------------------------------------------
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{theorem}[proposition]{Theorem}
+\theoremstyle{definition}
+\newtheorem{definition}[proposition]{Definition}
+\newtheorem{remark}[proposition]{Remark}
+\newtheorem{hypothesis}{Hypothesis}
+\newtheorem{physics}[proposition]{Physical note}
+\crefname{hypothesis}{Hypothesis}{Hypotheses}
+\crefname{physics}{Physical note}{Physical notes}
+
+\newcommand{\dd}{\,\mathrm{d}}
+\newcommand{\Npch}{N_{pch}}
+\newcommand{\Nsub}{N_{sub}}
+\newcommand{\Nr}{N_r}
+\newcommand{\Nrho}{N_\rho}
+\newcommand{\hin}{h_{in}}
+\newcommand{\hsat}{h_{sat}}
+\newcommand{\rhoin}{\rho_{in}}
+\newcommand{\Dpext}{\Delta P_{ext}}
+\renewcommand{\Re}{\operatorname{Re}}
+\renewcommand{\Im}{\operatorname{Im}}
+\newcommand{\Xbar}{\bar X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Report: type-II DWO in a drift-flux ROM}
+\rhead{R. Poo}
+\cfoot{\thepage}
+
+\title{Onset of type-II density wave oscillations\\
+in a reduced order model of a heated channel}
+\author{Ramon Poo}
+\date{Version 1 --- December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the stability of a system of three ordinary differential equations that describes,
+in a simplified way, the flow of water boiling inside a heated pipe. The model is the one of
+Dokhane et al.~\cite{dokhane2005} with linear spatial profiles, as formulated in
+Note~38~\cite{note38}; it is presented here in corrected form. For each pair of dimensionless
+parameters $(\Npch,\Nsub)$ the equilibrium point is computed in closed form, the system is
+linearised and the damping rate $\delta$ of perturbations is measured. The result is a stability
+map in the style of Ruspini~\cite{ruspini2013}. It shows a region where the equilibrium loses
+stability through a Hopf bifurcation: these are the \emph{type-II density wave oscillations}. The
+map is validated with 160 nonlinear simulations.
+\end{abstract}
+
+\tableofcontents
+
+% ===========================================================================
+\section{Introduction}
+% ===========================================================================
+
+\paragraph{The physical system.}
+Consider a vertical pipe of length $L$ through which liquid water flows upwards. The walls of the
+pipe receive a uniform heat flux. Water enters at the bottom ($z=0$) at a temperature below the
+boiling point. It heats up as it rises and starts boiling at a height $z=\mu(t)$ called the
+\emph{boiling boundary}. From there to the outlet ($z=1$, in dimensionless variables) a mixture of
+liquid and vapour flows. The pipe is therefore split into two regions:
+\[
+  \Omega^1_t=(0,\mu(t)) \quad\text{(liquid only, ``phase 1'')},\qquad
+  \Omega^2_t=(\mu(t),1) \quad\text{(liquid + vapour, ``phase 2'')}.
+\]
+The pressure difference between the inlet and the outlet of the pipe is kept constant, $\Dpext$.
+This is what happens, for instance, in a channel of a boiling water nuclear reactor (BWR): the
+channel is connected to two large reservoirs (\emph{plenums}) that impose the pressure at its ends.
+The flow rate is not imposed; it adjusts by itself.
+
+\paragraph{The question.}
+For a fixed heating and a fixed inlet temperature there is a steady flow (an equilibrium point).
+Is it stable? In practice one observes that, for large heating, the flow rate starts oscillating
+spontaneously. These oscillations are called \emph{density wave oscillations} (DWO). They are
+undesirable: they make structures vibrate, degrade heat transfer and, in a reactor, couple with
+the nuclear power.
+
+\begin{physics}[Mechanism of DWO]\label{nota:mecanismo}
+Suppose the inlet flow rate increases slightly. Then each unit of mass is heated less, the boiling
+boundary moves up and less vapour is produced. This \emph{density perturbation} does not reach the
+outlet instantaneously: it travels with the fluid, at finite speed, and needs roughly a
+\emph{transit time} $\tau$ to cross the pipe. Meanwhile, the pressure loss in the two-phase region
+(which depends on the mixture density) changes with a delay. Since the total pressure drop is
+fixed, this delayed change acts back on the inlet flow rate. A feedback loop with delay can
+resonate: if the delay is comparable to half an oscillation period, the perturbation reinforces
+itself. This is why the period of DWO is of the order of $1.5$ to $2$ transit
+times~\cite{ruspini2013}.
+\end{physics}
+
+\paragraph{Types of DWO.}
+Following Fukuda and Kobori~\cite{fukuda1979} and Ruspini~\cite[§2.2.2]{ruspini2013}, DWO are
+classified by the term of the momentum equation that dominates the feedback:
+\emph{type I} (gravity; low vapour quality, typically with an unheated riser above the channel),
+\emph{type II} (friction and acceleration in the two-phase region; high vapour quality, that is,
+strong heating) and \emph{type III} (inertia). The model studied here has no riser and the heating
+is strong: what we expect to see is type~II.
+
+\paragraph{Goal of this report.}
+To exhibit the onset of type-II DWO in the simplest possible reduced model (three ODEs), to
+describe step by step how the stability study was carried out, and to document the code that
+implements it (\cref{app:codigo}).
+
+\paragraph{Outline.}
+\Cref{sec:notacion} collects the notation. \Cref{sec:modelo} derives the ODE system from the
+partial differential equations. \Cref{sec:equilibrio} computes the equilibrium.
+\Cref{sec:estabilidad} explains the stability theory used, \cref{sec:numerico} the numerical
+methods and \cref{sec:resultados} the results.
+
+% ===========================================================================
+\section{Notation, variables and constants}\label{sec:notacion}
+% ===========================================================================
+
+All quantities are used in \emph{dimensionless} form (without units); the relation with physical
+quantities is given in \cref{app:adim}. Dimensional quantities carry an asterisk ($L^*$,
+$\rho_f^*$, \dots). Lengths are measured in units of the pipe length $L^*$ (so the pipe is the
+interval $(0,1)$), velocities in units of a reference velocity $v_0^*$ and time in units of
+$L^*/v_0^*$.
+
+\paragraph{Minimal glossary.}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \emph{Density} $\rho$: mass per unit volume.
+  \item \emph{Specific enthalpy} $h$: thermal energy per unit mass. As a mental picture, it is
+  essentially the temperature of the liquid. The liquid starts boiling when $h$ reaches the
+  saturation value $\hsat$.
+  \item \emph{(Equilibrium) quality} $x$: fraction of the mass that is vapour ($x=0$: all liquid;
+  $x=1$: all vapour).
+  \item \emph{Void fraction} $\alpha$: fraction of the \emph{volume} occupied by vapour. Since
+  vapour is about 20 times less dense than liquid, $\alpha$ grows much faster than $x$.
+  \item \emph{Volumetric flux} $j$: volume of fluid (liquid + vapour) crossing a section per unit
+  area and per unit time. It increases along the two-phase region because the vapour produced
+  occupies more volume.
+  \item \emph{Mass flux} $G=\rho u$: mass crossing a section per unit area and per unit time.
+  \item \emph{Homogeneous model (HEM)}: liquid and vapour move at the same velocity. The
+  \emph{drift-flux model} lets the vapour slip with respect to the liquid; its two parameters
+  $C_0$ and $V_{gj}$ measure this slip, and $C_0=1$, $V_{gj}=0$ recovers the HEM.
+  \item \emph{Pressure losses}: pressure decreases along the pipe because of wall friction
+  ($\propto \rho u^2$), the weight of the fluid column ($\propto\rho$), the acceleration of the
+  fluid ($\rho u\,\partial_z u$) and the inlet and outlet restrictions (valves, grids), which are
+  modelled as point jumps $K\rho u^2$.
+\end{itemize}
+
+\begin{longtable}{@{}l p{8.2cm} l@{}}
+\caption{Variables of the problem (all dimensionless).}\label{tab:variables}\\
+\toprule
+Symbol & Meaning & Domain \\
+\midrule
+\endfirsthead
+\toprule Symbol & Meaning & Domain \\ \midrule \endhead
+\multicolumn{3}{@{}l}{\emph{Independent variables}}\\
+$t$ & time (unit: $L^*/v_0^*$) & $t>0$ \\
+$z$ & position along the pipe (inlet $z=0$, outlet $z=1$) & $(0,1)$ \\[2pt]
+\multicolumn{3}{@{}l}{\emph{Unknowns of the ODE system: $X(t)=(\mu(t),v(t),s(t))$}}\\
+$\mu(t)$ & position of the boiling boundary & $(0,1)$ \\
+$v(t)$ & liquid velocity at the pipe inlet & $>0$ \\
+$s(t)$ & slope of the quality profile, $x=s(z-\mu)$ & $>0$ \\[2pt]
+\multicolumn{3}{@{}l}{\emph{Fields of phase 1, $z\in(0,\mu(t))$}}\\
+$h(z,t)$ & specific enthalpy of the liquid & \\
+$\rho(z,t)$ & liquid density & \\
+$u(z,t)$ & liquid velocity; $u(0,t)=v(t)$ & \\
+$p(z,t)$ & pressure & \\[2pt]
+\multicolumn{3}{@{}l}{\emph{Fields of phase 2, $z\in(\mu(t),1)$}}\\
+$x(z,t)$ & equilibrium quality (vapour mass fraction) & $[0,1]$ \\
+$j(z,t)$ & volumetric flux & \\
+$\alpha(z,t)$ & void fraction (vapour volume fraction) & $[0,1)$ \\
+$\rho_m(z,t)$ & mixture density & $(0,1]$ \\
+$v_m(z,t)$ & mixture velocity & \\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{@{}l p{5.6cm} l l@{}}
+\caption{Constants and dimensionless numbers. The last column gives the values used in the main
+results: Appendix~B of Dokhane et al.~\cite{dokhane2005}, HEM and incompressible liquid. In
+brackets, the ``Note~38'' variant (water at 70~bar, variable liquid density,
+\cref{subsec:variante}). The dimensional definitions are in \cref{app:adim}.}
+\label{tab:constantes}\\
+\toprule
+Symbol & Meaning & Definition & Value \\
+\midrule
+\endfirsthead
+\toprule Symbol & Meaning & Definition & Value \\ \midrule \endhead
+$\Npch$ & phase change (Zuber) number: heating power relative to the flow rate & \eqref{eq:Npch} & variable \\
+$\Nsub$ & subcooling number: how far from boiling the water enters & \eqref{eq:Nsub} & variable \\
+$\Nrho$ & vapour/liquid density ratio & $\rho_g^*/\rho_f^*$ & $0.0512$ [$0.04937$] \\
+$\Nr$ & & $\rho_f^*/(\rho_f^*-\rho_g^*)$ & $1.05397$ [$1.05193$] \\
+$Fr$ & Froude number: kinetic energy versus gravity & $(v_0^*)^2/(g^*L^*)$ & $0.03333$ \\
+$N_{f,1\phi}$ & friction number, phase 1 & $f^*_{1\phi}L^*/(2D_h^*)$ & $2.8$ \\
+$N_{f,2\phi}$ & friction number, phase 2 & $f^*_{2\phi}L^*/(2D_h^*)$ & $5.6$ \\
+$K_{in}$ & inlet local loss coefficient & & $6.0$ \\
+$K_{ex}$ & exit local loss coefficient & & $2.0$ \\
+$C_0$ & drift-flux distribution parameter & & $1$ (HEM) \\
+$V_{gj}$ & drift-flux drift velocity & $V_{gj}^*/v_0^*$ & $0$ (HEM) \\
+$N_1,N_2$ & linear fit of the liquid density, $\rho=N_1-N_2h$ & & $1,\ 0$ [$1.4638,\ 0.5269$] \\
+$\hsat$ & saturation enthalpy (onset of boiling) & $h_f^*/\Delta h^*_{fg}$ & irrelevant if $N_2=0$ [$0.8424$] \\
+$\hin$ & inlet enthalpy & $\hsat-\Nsub\Nrho\Nr$ & derived \\
+$\rhoin$ & inlet density & $N_1-N_2\hin$ & derived \\
+$K_1,K_4$ & friction coefficients & $N_{f,1\phi},\ N_{f,2\phi}$ & \\
+$K_2=K_5$ & gravity coefficient & $1/Fr$ & $30.0$ \\
+$K_3$ & energy source term & $\Nrho\Nr\Npch$ & \\
+$K_6$ & drift term & $\Nrho V_{gj}^2$ & $0$ (HEM) \\
+$\Dpext$ & pressure difference imposed between inlet and outlet & \eqref{eq:Dpext} & derived \\
+\bottomrule
+\end{longtable}
+
+\begin{remark}[Derivative notation, as in Note~38]
+The functions on which the fields depend are written with capital letters and arguments
+$(\mu,v,s,z)$, for instance $\rho(z,t)=R(\mu(t),v(t),s(t),z)$. We denote by $\partial_1,\partial_2,
+\partial_3$ the partial derivatives with respect to the first three arguments ($\mu,v,s$) and by
+$\partial_z$ the derivative with respect to $z$. A prime denotes a time derivative. By the chain
+rule, for any of these functions $F$,
+\begin{equation}\label{eq:cadena}
+  \partial_t\big[F(\mu(t),v(t),s(t),z)\big]=\partial_1F\,\mu'(t)+\partial_2F\,v'(t)+\partial_3F\,s'(t).
+\end{equation}
+This identity is what turns the PDEs into ODEs.
+\end{remark}
+
+% ===========================================================================
+\section{The model: from PDEs to a system of three ODEs}\label{sec:modelo}
+% ===========================================================================
+
+\paragraph{General idea.}
+The conservation laws (mass, momentum, energy) are PDEs in $(z,t)$. Instead of solving them, one
+\emph{postulates} the spatial shape of the solution: explicit profiles in $z$ whose only degrees of
+freedom are $\mu(t)$, $v(t)$ and $s(t)$. These profiles are substituted into the PDEs, which are
+then \emph{integrated in $z$} over the corresponding region. Each integrated PDE gives a relation
+between $\mu',v',s'$ (method of weighted residuals with weight $1$). As in Note~38, we stress that
+the PDEs are not posed as a well-posed problem (with initial and boundary conditions): they only
+serve as a formal basis to derive the ODEs.
+
+\subsection{Phase 1: liquid region \texorpdfstring{$\Omega^1_t=(0,\mu(t))$}{(0,mu)}}
+
+\paragraph{Equations.}
+Conservation of mass, momentum and energy:
+\begin{equation}\label{eq:pde1}
+\begin{cases}
+  \partial_t\rho+\partial_z(\rho u)=0,\\[2pt]
+  \rho\,(\partial_tu+u\,\partial_zu)=-\partial_zp-K_1\rho u^2-K_2\rho,\\[2pt]
+  \partial_t(\rho h)+\partial_z(\rho uh)=K_3.
+\end{cases}
+\end{equation}
+The second equation is Newton's second law for a parcel of fluid: mass times acceleration $=$
+forces (pressure gradient, wall friction, weight). The third one says that the thermal energy of a
+parcel of fluid increases at a constant rate $K_3$: this is the heat entering through the wall,
+uniform in $z$.
+
+\begin{hypothesis}[Profiles of phase 1]\label{hyp:fase1}
+There exist $N_1,N_2>0$ and $\hin<\hsat$ such that
+\begin{equation}\label{eq:ansatz1}
+  h(z,t)=\hin+(\hsat-\hin)\,\frac{z}{\mu(t)},\qquad
+  \rho(z,t)=N_1-N_2\,h(z,t),\qquad
+  u(z,t)=\frac{\rhoin\,v(t)}{\rho(z,t)},
+\end{equation}
+with $\rhoin:=N_1-N_2\hin$. That is: the enthalpy grows linearly from its inlet value up to the
+saturation value, which is reached exactly at $z=\mu(t)$ (this \emph{defines} the boiling
+boundary); the liquid density is an affine function of the enthalpy (hot liquid is slightly less
+dense); and the mass flux $\rho u=\rhoin v(t)$ does not depend on $z$. We write $H,R,V$ for the
+functions corresponding to $h,\rho,u$.
+\end{hypothesis}
+
+\begin{remark}[Mass conservation]\label{rem:masa}
+With \eqref{eq:ansatz1}, $\partial_z(\rho u)=0$ but $\partial_t\rho=-N_2\,\partial_th$, which is
+non-zero if $N_2\neq0$ and $\mu'\neq0$. Hence the first equation of \eqref{eq:pde1} holds exactly
+only for an incompressible liquid, $N_1=1$, $N_2=0$ (then $\rho\equiv1$, $\rhoin=1$, $u\equiv v$).
+This is the case of Dokhane's article and of our main results. For $N_2\neq0$ the mass law only
+holds at equilibrium: it is an approximation (Note~38 presents it as trivially satisfied, which
+must be qualified).
+\end{remark}
+
+\paragraph{Integrated momentum.}
+We use \eqref{eq:cadena} in the second equation of \eqref{eq:pde1} (since $V$ does not depend on
+$s$, no $s'$ appears) and integrate over $z\in(0,\mu)$:
+\begin{equation}\label{eq:mom1}
+  G_{11}\,\mu'+G_{12}\,v'+G_{14}=\Delta p_1,\qquad \Delta p_1:=p(0,t)-p(\mu(t),t),
+\end{equation}
+\begin{gather*}
+  G_{11}=\int_0^{\mu}R\,\partial_1V\dd z,\qquad
+  G_{12}=\int_0^{\mu}R\,\partial_2V\dd z=\rhoin\,\mu,\\
+  G_{14}=\int_0^{\mu}\big(R\,V\partial_zV+K_1RV^2+K_2R\big)\dd z .
+\end{gather*}
+All coefficients $G_{ij}$ are functions of $(\mu,v,s)$; we omit the arguments. $G_{14}$ is the
+``static'' pressure loss of phase 1 (acceleration, friction, weight).
+
+\paragraph{Integrated energy.}
+By \eqref{eq:ansatz1}, $\rho h=N_1h-N_2h^2$, hence $\partial_t(\rho h)=(N_1-2N_2h)\,\partial_th$;
+and since $\rho u=\rhoin v$, $\partial_z(\rho uh)=\rhoin v\,\partial_zh$. Integrating the third
+equation of \eqref{eq:pde1} over $(0,\mu)$:
+\begin{equation}\label{eq:ener1}
+\begin{gathered}
+  G_{21}\,\mu'+G_{24}=0,\qquad
+  G_{21}=\int_0^\mu\partial_1H\,(N_1-2N_2H)\dd z,\\
+  G_{24}=\int_0^\mu\big(\rhoin v\,\partial_zH-K_3\big)\dd z=\rhoin v\,(\hsat-\hin)-\mu K_3 .
+\end{gathered}
+\end{equation}
+
+\begin{remark}[An explicit ODE]
+In the incompressible case ($N_1=1$, $N_2=0$), $\partial_1H=-(\hsat-\hin)z/\mu^2$ gives
+$G_{21}=-(\hsat-\hin)/2$. Using $\hsat-\hin=\Nsub\Nrho\Nr$ and $K_3=\Nrho\Nr\Npch$,
+\eqref{eq:ener1} reduces to
+\[
+  \mu'=2\,v-2\,\frac{\Npch}{\Nsub}\,\mu .
+\]
+The boiling boundary moves up when the flow rate $v$ increases, and relaxes towards
+$\mu=\Nsub v/\Npch$ with characteristic time $\Nsub/(2\Npch)$.
+\end{remark}
+
+\subsection{Phase 2: two-phase region \texorpdfstring{$\Omega^2_t=(\mu(t),1)$}{(mu,1)}}
+
+\paragraph{Equations.}
+In the drift-flux formulation~\cite{dokhane2005},
+\begin{equation}\label{eq:pde2}
+\begin{cases}
+  \partial_zj=\Npch,\\[2pt]
+  \partial_t\alpha+(C_0j+V_{gj})\,\partial_z\alpha=\Npch\,(\Nr-C_0\alpha),\\[2pt]
+  \rho_m(\partial_tv_m+v_m\partial_zv_m)=-\partial_zp-K_4\rho_mv_m^2-K_5\rho_m
+     -K_6\,\partial_z\!\Big(\dfrac{\alpha}{1-\alpha}\,\dfrac{1}{\rho_m}\Big).
+\end{cases}
+\end{equation}
+The first equation says that the volumetric flux grows at a constant rate: heat turns liquid into
+vapour at a uniform rate, and vapour takes up more volume. The second one is a transport equation
+for the void fraction: $\alpha$ propagates upwards at speed $C_0j+V_{gj}$ and increases because of
+vapour production. This is the ``density wave''. The third one is Newton's second law for the
+mixture; the $K_6$ term only exists if the vapour slips with respect to the liquid ($V_{gj}>0$).
+
+\begin{hypothesis}[Profiles of phase 2]\label{hyp:fase2}
+\begin{equation}\label{eq:ansatz2}
+\begin{aligned}
+  x(z,t)&=s(t)\,(z-\mu(t)), &
+  j(z,t)&=\rhoin v(t)+\Npch\,(z-\mu(t)),\\
+  \alpha(z,t)&=\frac{j\,x\,\Nr}{(C_0j+V_{gj})(x+\Nrho\Nr)}, &
+  \rho_m(z,t)&=1-\frac{\alpha}{\Nr},\\
+  v_m(z,t)&=j+\big(V_{gj}+(C_0-1)j\big)\Big(1-\frac{1}{\rho_m}\Big).
+\end{aligned}
+\end{equation}
+The quality is linear and vanishes at the boiling boundary. The volumetric flux is continuous at
+$z=\mu$ and satisfies $\partial_zj=\Npch$ exactly. The formula for $\alpha$ is the drift-flux
+relation between quality and void fraction. The mixture density interpolates between that of the
+liquid ($\rho_m=1$ if $\alpha=0$) and that of the vapour ($\rho_m=\Nrho$ if $\alpha=1$). In the HEM
+case, $\alpha=x\Nr/(x+\Nrho\Nr)$ and $v_m=j$. We write $A,\,R_m,\,V_m,\,J$ for the functions of
+$(\mu,v,s,z)$ corresponding to $\alpha,\rho_m,v_m,j$.
+\end{hypothesis}
+
+\paragraph{Integrated void fraction.}
+Using \eqref{eq:cadena} and integrating the second equation of \eqref{eq:pde2} over $(\mu,1)$,
+with all terms on the left-hand side:
+\begin{equation}\label{eq:void}
+\begin{gathered}
+  G_{31}\,\mu'+G_{32}\,v'+G_{33}\,s'+G_{34}=0,\qquad
+  G_{3k}=\int_\mu^1\partial_kA\dd z\quad(k=1,2,3),\\
+  G_{34}=\int_\mu^1\Big[(C_0J+V_{gj})\,\partial_zA-\Npch\,(\Nr-C_0A)\Big]\dd z .
+\end{gathered}
+\end{equation}
+
+\paragraph{Integrated momentum.}
+As in phase 1:
+\begin{equation}\label{eq:mom2}
+\begin{gathered}
+  G_{41}\,\mu'+G_{42}\,v'+G_{43}\,s'+G_{44}=\Delta p_2,\qquad\Delta p_2:=p(\mu(t),t)-p(1,t),\\
+  G_{4k}=\int_\mu^1R_m\,\partial_kV_m\dd z\quad(k=1,2,3),\\
+  G_{44}=\int_\mu^1\big(R_mV_m\partial_zV_m+K_4R_mV_m^2+K_5R_m\big)\dd z
+     +K_6\Big[\frac{A}{(1-A)R_m}\Big]_{z=\mu}^{z=1}.
+\end{gathered}
+\end{equation}
+
+\subsection{Coupling through the pressure}
+
+Neither $\Delta p_1$ nor $\Delta p_2$ is known separately. What is known is the total drop. Besides
+$\Delta p_1$ and $\Delta p_2$, the fluid loses pressure at two point restrictions: at the inlet,
+$\Delta p_{in}=K_{in}\rhoin v^2$, and at the outlet, $\Delta p_{ex}=K_{ex}R_m(1)V_m(1)^2$ (with
+$R_m(1)$, $V_m(1)$ evaluated at $z=1$). Then
+\begin{equation}\label{eq:balance}
+  \Delta p_{in}+\Delta p_1+\Delta p_2+\Delta p_{ex}=\Dpext .
+\end{equation}
+Adding \eqref{eq:mom1} and \eqref{eq:mom2} and using \eqref{eq:balance}, together with
+\eqref{eq:ener1} and \eqref{eq:void}, one obtains a linear system in $X'=(\mu',v',s')^\top$:
+\begin{equation}\label{eq:HXB}
+  H(X)\,X'=B(X),
+\end{equation}
+where
+\[
+  H=\begin{pmatrix}
+    G_{21} & 0 & 0\\
+    G_{31} & G_{32} & G_{33}\\
+    G_{11}+G_{41} & G_{12}+G_{42} & G_{43}
+  \end{pmatrix},\]
+\[
+  B=\begin{pmatrix}
+    -G_{24}\\ -G_{34}\\ \Dpext-G_{14}-G_{44}-\Delta p_{in}-\Delta p_{ex}
+  \end{pmatrix}\!.
+\]
+Since $\det H=G_{21}\big(G_{32}G_{43}-G_{33}(G_{12}+G_{42})\big)$, if
+\begin{equation}\label{eq:invertible}
+  G_{21}\neq0,\qquad G_{32}G_{43}-G_{33}(G_{12}+G_{42})\neq0,
+\end{equation}
+the system can be written in normal form
+\begin{equation}\label{eq:edo}
+  \boxed{\;X'=F(X):=H(X)^{-1}B(X),\qquad X=(\mu,v,s)\in(0,1)\times(0,\infty)\times(0,\infty).\;}
+\end{equation}
+This is an autonomous system of three ODEs whose parameters are those of \cref{tab:constantes}.
+In all computations performed, condition \eqref{eq:invertible} was satisfied.
+
+\subsection{Corrections with respect to Note 38}\label{subsec:correcciones}
+
+\begin{enumerate}[label=(C\arabic*),leftmargin=*]
+  \item \textbf{Sign in $G_{34}$.} When the source term $\Npch(\Nr-C_0\alpha)$ is moved to the
+  left-hand side it changes sign (in Note~38, eq.~(20), it appears with $+$).
+  \item \textbf{Acceleration term in $G_{44}$.} The term $\int R_mV_m\partial_zV_m$ was missing; it
+  is the two-phase analogue of the term $\int RV\partial_zV$ that was present in $G_{14}$. It is
+  important for type-II DWO, because the mixture accelerates strongly as it evaporates.
+  \item \textbf{$K_6$ term.} It is the integral of a $z$-derivative, hence a boundary term
+  $[\,\cdot\,]_\mu^1$, not the integral of the function. It does not affect the HEM case.
+  \item \textbf{Local losses.} $\Delta p_{in}$ and $\Delta p_{ex}$ are added to the balance
+  \eqref{eq:balance}, as in Dokhane et al.~\cite[eq.~(15)]{dokhane2005}. The exit loss is the most
+  destabilising one.
+  \item \textbf{Phase-2 notation.} In Note~38 the symbols $A$ and $R_m$ were swapped with respect
+  to their use; here $A\leftrightarrow\alpha$ and $R_m\leftrightarrow\rho_m$.
+  \item \textbf{Mass conservation.} See \cref{rem:masa}.
+  \item \textbf{Integral of $G_{24}$.} The source term integrates to $\mu K_3$; the first version of
+  the code integrated $\mu K_3$ over $(0,\mu)$ and obtained $\mu^2K_3$.
+\end{enumerate}
+
+% ===========================================================================
+\section{The equilibrium point}\label{sec:equilibrio}
+% ===========================================================================
+
+\paragraph{Choice of the velocity scale.}
+The reference velocity $v_0^*$ is chosen so that the dimensionless steady mass flux equals $1$,
+that is $\rhoin\bar v=1$. With this convention $\Npch$ and $\Nsub$ have exactly their classical
+meaning~\cite{ishii1971,ruspini2013} (see \eqref{eq:Npch}--\eqref{eq:Nsub}), and time is measured in
+units of the time the liquid would take to cross the pipe.
+
+\paragraph{Choice of $\Dpext$.}
+Given $(\Npch,\Nsub)$, one first computes the equilibrium with $\rhoin\bar v=1$ and \emph{then}
+sets $\Dpext$ equal to the pressure drop of that equilibrium. In this way each pair $(\Npch,\Nsub)$
+determines a unique system. Ruspini proceeds in the same way: he sets the inlet pressure to the
+steady value corresponding to the chosen flow rate~\cite[§6.4]{ruspini2013}.
+
+\begin{proposition}[Equilibrium in the HEM case]\label{prop:equilibrio}
+Let $C_0=1$, $V_{gj}=0$ and $\Npch>\Nsub>0$. Let
+\begin{equation}\label{eq:equilibrio}
+  \Xbar=(\bar\mu,\bar v,\bar s)=\Big(\frac{\Nsub}{\Npch},\ \frac{1}{\rhoin},\ \Nrho\Nr\Npch\Big),
+\end{equation}
+and assume \eqref{eq:invertible} at $\Xbar$. Then $F(\Xbar)=0$ if and only if
+\begin{equation}\label{eq:Dpext}
+  \Dpext=\Pi(\Xbar):=G_{14}(\Xbar)+G_{44}(\Xbar)+K_{in}\rhoin\bar v^2+K_{ex}R_m(\Xbar,1)V_m(\Xbar,1)^2 .
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Since $H(\Xbar)$ is invertible, $F(\Xbar)=0\iff B(\Xbar)=0$. We check each component.
+
+\emph{(i)} $B_1=-G_{24}=-\big(\rhoin\bar v(\hsat-\hin)-\bar\mu K_3\big)$. With $\rhoin\bar v=1$,
+$\hsat-\hin=\Nsub\Nrho\Nr$ and $K_3=\Nrho\Nr\Npch$, it vanishes exactly for $\bar\mu=\Nsub/\Npch$.
+
+\emph{(ii)} Set $\zeta=z-\bar\mu$. Then $J=1+\Npch\zeta$ and, with $\bar s=\Nrho\Nr\Npch$,
+\[
+  A=\frac{\bar s\zeta\,\Nr}{\bar s\zeta+\Nrho\Nr}=\Nr\,\frac{\Npch\zeta}{1+\Npch\zeta}=\Nr\Big(1-\frac1J\Big),
+  \qquad \partial_zA=\frac{\Nr\Npch}{J^2}.
+\]
+Hence $J\,\partial_zA=\Nr\Npch/J=\Npch(\Nr-A)$: the integrand of $G_{34}$ vanishes
+\emph{pointwise}, and $B_2=0$.
+
+\emph{(iii)} $B_3=\Dpext-\Pi(\Xbar)$, which vanishes if and only if \eqref{eq:Dpext} holds.
+\end{proof}
+
+\begin{remark}
+\begin{enumerate}[leftmargin=*]
+  \item Point (ii) shows that, in the HEM case, the linear quality profile is the \emph{exact}
+  steady solution of the transport equation for $\alpha$. Linear profiles are only an
+  approximation during transients.
+  \item The condition $\Npch>\Nsub$ is equivalent to $\bar\mu<1$: otherwise the water does not
+  boil inside the pipe (grey region of the maps).
+  \item The exit quality is $\bar x(1)=\bar s(1-\bar\mu)=\Nrho\Nr(\Npch-\Nsub)$. Lines
+  $\Npch-\Nsub=\text{const}$ in the $(\Npch,\Nsub)$ plane are therefore lines of constant exit
+  quality. In the results $\bar x(1)\le 0.85<1$.
+  \item In the drift-flux case ($C_0\neq1$ or $V_{gj}\neq0$), $\bar\mu$ and $\bar v$ do not change
+  and $\bar s$ is obtained by solving numerically the scalar equation $G_{34}(\bar\mu,\bar v,s)=0$.
+\end{enumerate}
+\end{remark}
+
+% ===========================================================================
+\section{Stability: what is measured and why}\label{sec:estabilidad}
+% ===========================================================================
+
+\subsection{Linear stability}
+
+Let $\mathcal J:=DF(\Xbar)\in\mathbb R^{3\times3}$ be the Jacobian matrix of $F$ at the equilibrium
+and $\lambda_1,\lambda_2,\lambda_3$ its eigenvalues, ordered by decreasing real part.
+
+\begin{definition}[Damping rate]\label{def:delta}
+\[
+  \delta:=-\max_k\Re\lambda_k=-\Re\lambda_1 .
+\]
+\end{definition}
+
+\begin{theorem}[Linearisation principle; see e.g.~\cite{kuznetsov}]
+If $\delta>0$, $\Xbar$ is locally asymptotically stable: every solution starting close enough to
+$\Xbar$ converges to $\Xbar$, and the distance decreases like $e^{-\delta t}$. If $\delta<0$,
+$\Xbar$ is unstable.
+\end{theorem}
+
+Therefore $\delta$ is a quantitative measure of stability: the larger $\delta$, the faster
+perturbations are damped. The stability boundary is the curve $\delta=0$ in the $(\Npch,\Nsub)$
+plane. There are two ways of crossing it, and they correspond to two different physical phenomena:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A pair of complex conjugate eigenvalues $\lambda_{1,2}=-\delta\pm i\omega$ crosses
+  the imaginary axis.} Perturbations oscillate with angular frequency $\omega$ (period
+  $T=2\pi/\omega$) and their amplitude goes from decreasing to increasing. This is a \emph{Hopf
+  bifurcation}~\cite{kuznetsov}: generically a periodic orbit (a limit cycle) is born from the
+  equilibrium. If the limit cycle exists on the unstable side and is stable, the bifurcation is
+  \emph{supercritical} (oscillations of bounded amplitude are observed). If it exists on the stable
+  side and is unstable, it is \emph{subcritical} (a large perturbation may escape even though the
+  equilibrium is stable). \emph{Physically, these are the DWO.}
+  \item \textbf{A real eigenvalue crosses $0$.} The perturbation grows without oscillating: the flow
+  rate drifts towards another regime. This is the \emph{Ledinegg instability} (or flow excursion).
+  Its origin is static: it occurs when the curve ``steady pressure drop as a function of flow rate''
+  has negative slope. Since $\Dpext$ is fixed, an increase in flow rate decreases the resistance
+  of the pipe, which accelerates the flow even more.
+\end{itemize}
+
+In the maps, an unstable point is classified as DWO if $\Im\lambda_1\neq0$ and as Ledinegg if
+$\lambda_1$ is real.
+
+\begin{remark}
+The sub- or supercritical nature of the Hopf bifurcation is not determined by $\mathcal J$: it
+requires nonlinear terms (the first Lyapunov coefficient, or the parameter $\beta_2$ that Dokhane
+et al.\ compute with the BIFDD code~\cite{hassard1987}). It remains to be done
+(\cref{sec:pendiente}).
+\end{remark}
+
+\subsection{Ruspini's measure}\label{subsec:ruspini}
+
+Ruspini~\cite[§6.3.1]{ruspini2013} solves the full PDEs with a high-order finite element method,
+and in that setting he has no Jacobian. His stability measure is \emph{empirical}: he simulates the
+system from a slightly perturbed state and fits the inlet flow rate to the function
+\begin{equation}\label{eq:fit}
+  f(t)=A\,e^{-\delta t}\sin(\omega t+\varphi)+B,
+\end{equation}
+with parameters $(A,\delta,\omega,\varphi,B)$. (Ruspini writes $\alpha,\beta,\gamma$ instead of
+$\delta,\omega,\varphi$; we change the notation because $\alpha$ is already the void fraction.) The
+sign of $\delta$ decides stability. To build his map (Fig.~6.4 of the thesis, p.~131):
+\begin{enumerate}[leftmargin=*]
+  \item he ran 355 simulations at scattered points of the $(\Npch,\Nsub)$ plane;
+  \item in each of them he fitted \eqref{eq:fit} and obtained $\delta$ (if there was a Ledinegg
+  excursion, without oscillation, he set $\delta=-0.1$ without fitting);
+  \item he interpolated $\delta$ over the plane and drew its level curves, highlighting $\delta=0$;
+  \item he overlaid the classical stability criteria (Ishii, Guido, Saha).
+\end{enumerate}
+If the oscillation is small, the dynamics is approximately linear and the solution is dominated by
+the pair $\lambda_{1,2}$. Hence the fitted $\delta$ should agree with that of \cref{def:delta}. In
+our case both are available, and we use their agreement as a cross-validation.
+
+\subsection{A reference criterion: Ishii}
+
+Ishii's simplified criterion~\cite{ishii1971} is an analytical approximation of the DWO boundary for
+high subcooling. With $N_f$ the two-phase friction number,
+\begin{equation}\label{eq:ishii}
+  \Npch-\Nsub=\frac{2\,(K_{in}+N_f+K_{ex})}{1+\tfrac12\,(N_f+2K_{ex})}.
+\end{equation}
+With the values of \cref{tab:constantes}, the right-hand side equals $27.2/5.8\approx4.69$. It is
+a line of constant exit quality.
+
+% ===========================================================================
+\section{Numerical procedure step by step}\label{sec:numerico}
+% ===========================================================================
+
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=*,itemsep=4pt]
+  \item \textbf{Symbolic derivation (once).} With SymPy the profiles
+  \eqref{eq:ansatz1}--\eqref{eq:ansatz2} and the integrands of the thirteen coefficients $G_{ij}$
+  are built and differentiated symbolically. They are turned into vectorised numerical functions
+  whose arguments are $(z,\mu,v,s)$ and the parameters. Thus the same code serves the whole
+  $(\Npch,\Nsub)$ plane.
+  \item \textbf{Quadrature.} Each $G_{ij}$ is computed with the $24$-node Gauss--Legendre rule on
+  $(0,\mu)$ or $(\mu,1)$. This rule is exact for polynomials of degree $\le47$. The integrands are
+  smooth rational functions with denominators bounded away from $0$ ($x+\Nrho\Nr\ge\Nrho\Nr$,
+  $C_0j+V_{gj}>0$, $\rho>0$), so the error is negligible.
+  \item \textbf{Vector field.} $F(X)$ is obtained by solving the $3\times3$ linear system
+  \eqref{eq:HXB}.
+  \item \textbf{Equilibrium.} $\Xbar$ by \eqref{eq:equilibrio} and $\Dpext$ by \eqref{eq:Dpext}. It
+  was checked numerically that $\|F(\Xbar)\|_\infty\sim10^{-14}$.
+  \item \textbf{Jacobian and eigenvalues.} $\mathcal J$ is approximated by centred differences with
+  relative step $10^{-6}$; the eigenvalues are computed with LAPACK (\texttt{numpy.linalg.eigvals}).
+  One obtains $\delta$ and classifies the point (DWO or Ledinegg).
+  \item \textbf{Linear map.} Steps 4--5 are repeated on a $121\times79$ grid of $[4,16]\times[0.2,8]$,
+  excluding $\Npch\le\Nsub$ (no boiling) and $\bar x(1)\ge1$.
+  \item \textbf{Nonlinear simulations.} At $160$ points (a regular $15\times11$ grid with random
+  shifts of up to $\pm0.25$, plus Dokhane's points A--F), \eqref{eq:edo} is integrated from
+  $X(0)=(\bar\mu,\,1.01\,\bar v,\,\bar s)$, that is, with a $1\%$ perturbation of the inlet flow
+  rate. The explicit 8th-order Runge--Kutta method of Dormand--Prince (DOP853~\cite{hairer}) is
+  used with tolerances $10^{-8}$ (relative) and $10^{-10}$ (absolute). The integration stops if
+  $\mu\notin[0.02,0.98]$ or $v<10^{-3}$, because then the boiling boundary leaves the pipe and the
+  model is no longer meaningful.
+  \item \textbf{Ruspini fit.} The initial transient due to the fast real mode ($\lambda_3\approx-40$,
+  see \cref{sec:resultados}) is discarded during $t_{skip}=\min(3/|\lambda_3|,\,T/2)$. Then
+  \eqref{eq:fit} is fitted by nonlinear least squares (Levenberg--Marquardt) over about $6$ periods,
+  starting from $(\delta,\omega)$ of the linear analysis and from $8$ different initial phases, and
+  the best fit is kept.
+  \item \textbf{Figures.} Level curves of $\delta$ (linear map), the curve $\delta=0$, Ishii's
+  criterion, Dokhane's HEM boundary (digitised by eye from his Fig.~4(a)) and the simulations
+  marked on top.
+\end{enumerate}
+
+% ===========================================================================
+\section{Results}\label{sec:resultados}
+% ===========================================================================
+
+\subsection{The stability map}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth]{stability_map.png}
+  \caption{Stability map of model \eqref{eq:edo} (HEM, parameters of \cref{tab:constantes}).
+  Colours: damping rate $\delta$ from the linear analysis (blue: stable; red: unstable). Thick black
+  line: boundary $\delta=0$. Markers: the 160 nonlinear simulations, coloured with the fitted
+  $\delta$ (circle: stable; triangle: unstable). Purple line: boundary of the variant with variable
+  liquid density (\cref{subsec:variante}). A--F: points of Dokhane et al.~\cite{dokhane2005}.}
+  \label{fig:mapa}
+\end{figure}
+
+\Cref{fig:mapa} is the main result.
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Type-II DWO appear.} There is an unstable (red) region in which the dominant
+  eigenvalue is complex. Its boundary has the characteristic ``nose'' shape: for fixed $\Nsub$, the
+  system becomes unstable when the heating $\Npch$ exceeds a threshold, and the threshold grows
+  with $\Nsub$. The leftmost point of the boundary is near $(\Npch,\Nsub)\approx(9.7,\,2.7)$. For
+  example, for $\Nsub=6$ the Hopf bifurcation occurs at $\Npch\approx11.42$ and for $\Nsub=4$ at
+  $\Npch\approx9.91$.
+  \item \textbf{It is type II.} The instability occurs at high exit quality and is driven by the
+  friction, acceleration and exit losses of the mixture. Moreover, the period confirms the mechanism
+  of \cref{nota:mecanismo}. At point C ($\Npch=11.5$, $\Nsub=6$), $\lambda_{1,2}=0.067\pm5.73i$, so
+  $T=2\pi/\omega\approx1.10$. The transit time of the fluid through the pipe at equilibrium is
+  \[
+    \tau=\int_0^1\frac{\dd z}{\text{velocity}}=\frac{\bar\mu}{\bar v}+\int_{\bar\mu}^1\frac{\dd z}{1+\Npch(z-\bar\mu)}
+       =\rhoin\bar\mu+\frac{\ln\big(1+\Npch(1-\bar\mu)\big)}{\Npch}\approx0.685,
+  \]
+  so that $T\approx1.6\,\tau$. This is within the classical range of $1.5$ to $2$ transit times
+  of DWO.
+  \item \textbf{Third eigenvalue.} In the whole region studied, $\lambda_3$ is real and very
+  negative ($\approx-40$ to $-50$ near the boundary). It corresponds to a fast, strongly damped mode
+  that does not affect stability.
+  \item \textbf{Ledinegg.} Next to the onset of boiling ($\bar\mu\to1$) and at high $\Nsub$ there is
+  a very thin strip where $\lambda_1$ is real and positive (for instance $\lambda_1\approx+0.17$ at
+  $(7.45,\,7.4)$, where $\bar\mu=0.993$). This is the Ledinegg instability, which Ruspini finds in
+  the same zone of the plane. Here it is much thinner because the inlet loss $K_{in}=6$ is strongly
+  stabilising.
+  \item \textbf{Ishii's criterion.} Line \eqref{eq:ishii} lies on the stable side of our boundary
+  over the whole range studied. It is conservative, as Ruspini also observes.
+\end{enumerate}
+
+\subsection{Comparison with Dokhane et al.}
+
+\begin{itemize}[leftmargin=*]
+  \item For large $\Nsub$ ($\gtrsim4$) our boundary is parallel to Dokhane's and shifted to the
+  right by roughly $0.8$--$1.2$ units of $\Npch$. A is stable and C is unstable in both models.
+  \textbf{B differs}: it is unstable for Dokhane (HEM) and stable for us ($\delta=0.274$).
+  \item For low $\Nsub$ there is a qualitative difference. Dokhane's boundary has its nose near
+  $(6.8,\,1.8)$ and a lower branch that reaches $\Nsub\approx0.4$. In our model the nose is at
+  $(9.7,\,2.7)$ and there is no instability below $\Nsub\approx1.2$. Consequently, D, E and F are
+  stable for us, while E and F are unstable for Dokhane (HEM).
+  \item The most likely cause is the profiles. Dokhane uses \emph{quadratic} profiles for $h$ and
+  for $x$ (five ODEs); we use linear profiles (three ODEs). At low subcooling the two-phase region
+  occupies almost the whole pipe ($\bar\mu=\Nsub/\Npch$ small) and the shape of the quality profile
+  during the transient matters more. A linear profile can only ``tilt'' and does not represent well
+  a density wave travelling inside the two-phase region.
+\end{itemize}
+
+\subsection{Time evolution at points A--F}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{time_traces_A-F.png}
+  \caption{Inlet flow rate $v(t)$ at points A--F, starting from a $1\%$ perturbation.}
+  \label{fig:trazas}
+\end{figure}
+
+In \cref{fig:trazas}, A and B oscillate with decreasing amplitude (more slowly in B, which is closer
+to the boundary), and D, E, F are damped very quickly. In C the amplitude grows. Up to $t=80$ no
+saturation into a limit cycle is observed: the oscillation grows until $v$ approaches $0$ (around
+$t\approx73$), where the integration stops because the model leaves its domain of validity. With
+this single simulation it cannot be decided whether the bifurcation is subcritical or whether the
+supercritical limit cycle has an amplitude larger than the domain of the model.
+
+\subsection{Validation: Ruspini fit versus eigenvalues}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.55\textwidth]{fit_vs_linear.png}
+  \caption{$\delta$ obtained by fitting \eqref{eq:fit} to each nonlinear simulation, versus $\delta$
+  of \cref{def:delta}. The line is the identity.}
+  \label{fig:validacion}
+\end{figure}
+
+In all 160 simulations the sign of the fitted $\delta$ agrees with that of the linear $\delta$, and
+the median of $|\delta_{fit}-\delta_{linear}|$ is $1.6\times10^{-3}$ (\cref{fig:validacion}). The
+largest discrepancies (of order $1$) appear at very stable points ($\delta\gtrsim20$), where the
+signal vanishes before completing one period and the fit is ill-conditioned. This confirms two
+things: the implementation of the Jacobian is correct, and Ruspini's empirical measure measures the
+same thing as the linear analysis.
+
+\subsection{The map built in Ruspini's way}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{stability_map_ruspini_style.png}
+  \caption{The same map built as in Ruspini's Fig.~6.4: level curves of $\delta$ interpolated
+  (linear interpolation over a triangulation) from the 160 simulations, without using eigenvalues.}
+  \label{fig:ruspini}
+\end{figure}
+
+\Cref{fig:ruspini} reproduces Ruspini's construction. The interpolated boundary follows the linear
+one of \cref{fig:mapa}, but it is irregular because only 160 scattered points are available. This
+shows the advantage of having an ODE system: the Jacobian gives the exact $\delta$ on a dense grid
+at a much lower cost than a simulation.
+
+\subsection{Variant: variable liquid density (Note 38)}\label{subsec:variante}
+
+The purple curve in \cref{fig:mapa} is the boundary $\delta=0$ obtained with the fit
+$\rho=N_1-N_2h$ of Note~38 (water at 70~bar, values in brackets in \cref{tab:constantes}), keeping
+the other constants. The unstable region becomes much larger and the boundary moves closer to
+Dokhane's. This result must be taken with caution. First, in this variant mass conservation does
+not hold during transients (\cref{rem:masa}). Second, the fit gives $\rho(\hsat)\approx1.02\neq1$,
+so there is a $2\%$ density jump at the boiling boundary. Third, $\Nrho$ and $\Nr$ change at the
+same time. These effects must be separated before interpreting the difference.
+
+% ===========================================================================
+\section{Conclusions and pending work}\label{sec:pendiente}
+% ===========================================================================
+
+\paragraph{Conclusions.}
+\begin{itemize}[leftmargin=*]
+  \item Once corrected (\cref{subsec:correcciones}), the three-ODE model has an explicit equilibrium
+  (\cref{prop:equilibrio}) and exhibits a Hopf bifurcation that separates a stable region from a
+  region of type-II DWO. The oscillation period is about $1.6$ transit times, in agreement with the
+  physical mechanism.
+  \item For high subcooling the boundary agrees qualitatively with that of Dokhane et al. For low
+  subcooling, the linear model does not reproduce the lower instability branch.
+  \item Ruspini's stability measure (fit of a damped sinusoid) agrees with the linear analysis in all
+  cases.
+\end{itemize}
+
+\paragraph{Pending.}
+\begin{enumerate}[leftmargin=*]
+  \item Determine the nature (sub/supercritical) of the Hopf bifurcation along the boundary: first
+  Lyapunov coefficient or numerical continuation of limit cycles. Compare with Dokhane's Fig.~4(b)
+  (transition at $\Nsub\approx3.15$ for HEM).
+  \item Move to quadratic profiles (five ODEs) and check whether the low-$\Nsub$ branch appears.
+  \item Drift-flux case ($C_0=1.03$, $V_{gj}=0.1$) and effect of $C_0$ and $V_{gj}$ (Dokhane's
+  Figs.~5--6).
+  \item Separate the effects in the variable-density variant (\cref{subsec:variante}).
+\end{enumerate}
+
+% ===========================================================================
+\appendix
+\section{Nondimensionalisation}\label{app:adim}
+% ===========================================================================
+
+Change of variables (see Note~38, Appendix~A):
+\[
+  t=\frac{t^*v_0^*}{L^*},\quad z=\frac{z^*}{L^*},\quad \mu=\frac{\mu^*}{L^*},\quad
+  \rho=\frac{\rho^*}{\rho_f^*},\quad u=\frac{u^*}{v_0^*},\quad h=\frac{h^*}{\Delta h_{fg}^*},\quad
+  p=\frac{p^*}{\rho_f^*(v_0^*)^2},\quad j=\frac{j^*}{v_0^*}.
+\]
+The numbers that characterise the operating point are
+\begin{equation}\label{eq:Npch}
+  \Npch=\frac{q''^*\,\xi_h^*\,L^*}{A^*\,\Delta h^*_{fg}\,v_0^*}\;\frac{\Delta\rho^*}{\rho_g^*\rho_f^*},
+\end{equation}
+\begin{equation}\label{eq:Nsub}
+  \Nsub=\frac{(h_f^*-h_{in}^*)\,\Delta\rho^*}{\Delta h^*_{fg}\,\rho_g^*}.
+\end{equation}
+With $G^*=\rho_f^*v_0^*$ (\cref{sec:equilibrio}), $\Npch$ is the ratio between the total thermal
+power and the power needed to vaporise the flow, multiplied by $\Delta\rho^*/\rho_g^*$. $\Nsub$ is
+the heat needed to bring the inlet water up to boiling, measured on the same scale. The constants of
+the equations are
+\[
+  K_1=N_{f,1\phi},\quad K_2=K_5=\frac{1}{Fr}=\frac{g^*L^*}{(v_0^*)^2},\quad K_3=\Nrho\Nr\Npch,\]\[
+  K_4=N_{f,2\phi},\quad K_6=\frac{\rho_g^*(V^*_{gj})^2}{\rho_f^*(v_0^*)^2}=\Nrho V_{gj}^2 .
+\]
+
+\begin{longtable}{@{}l p{8.5cm} l@{}}
+\caption{Dimensional quantities.}\label{tab:dimensional}\\
+\toprule Symbol & Meaning & Unit \\ \midrule \endfirsthead
+\toprule Symbol & Meaning & Unit \\ \midrule \endhead
+$L^*$ & heated channel length & m \\
+$D_h^*$ & hydraulic diameter & m \\
+$A^*$ & flow cross-sectional area & m$^2$ \\
+$\xi_h^*$ & heated perimeter & m \\
+$q''^*$ & wall heat flux & W\,m$^{-2}$ \\
+$\rho_f^*,\ \rho_g^*$ & saturated liquid and vapour density & kg\,m$^{-3}$ \\
+$\Delta\rho^*$ & $\rho_f^*-\rho_g^*$ & kg\,m$^{-3}$ \\
+$h_f^*,\ h_g^*$ & saturated liquid and vapour enthalpy & J\,kg$^{-1}$ \\
+$\Delta h_{fg}^*$ & latent heat of vaporisation, $h_g^*-h_f^*$ & J\,kg$^{-1}$ \\
+$h_{in}^*$ & inlet enthalpy & J\,kg$^{-1}$ \\
+$v_0^*$ & reference velocity ($\rho_f^*v_0^*$ = steady mass flux) & m\,s$^{-1}$ \\
+$g^*$ & gravitational acceleration & m\,s$^{-2}$ \\
+$f^*_{1\phi},\ f^*_{2\phi}$ & single- and two-phase friction factors & 1 \\
+$V_{gj}^*$ & drift velocity & m\,s$^{-1}$ \\
+$\Delta P_{ext}^*$ & imposed external pressure drop & Pa \\
+\bottomrule
+\end{longtable}
+
+% ===========================================================================
+\section{Correspondence with the code}\label{app:codigo}
+% ===========================================================================
+
+\begin{longtable}{@{}p{5.6cm} p{9cm}@{}}
+\toprule Object in the report & Code (\texttt{src/heatedchannelrom/}, \texttt{scripts/}) \\ \midrule
+\Cref{tab:constantes} & \texttt{rom.RomParameters} \\
+Profiles \eqref{eq:ansatz1}, \eqref{eq:ansatz2} & \texttt{symbolic\_functions.PhysicalStateFunctions} \\
+Integrands $G_{ij}$ & \texttt{rom.\_compile} \\
+$H$, $B$, $F$ \eqref{eq:HXB}--\eqref{eq:edo} & \texttt{rom.HeatedChannelROM.H\_B}, \texttt{.F} \\
+Equilibrium and $\Dpext$ (\cref{prop:equilibrio}) & \texttt{HeatedChannelROM.steady\_state}, \texttt{.pressure\_drop} \\
+$\mathcal J$, eigenvalues, $\delta$ & \texttt{HeatedChannelROM.jacobian}, \texttt{.eigenvalues} \\
+Simulation (step 7) & \texttt{HeatedChannelROM.simulate} \\
+Ruspini fit \eqref{eq:fit} & \texttt{rom.ruspini\_fit}, \texttt{rom.simulate\_and\_fit} \\
+Maps and figures & \texttt{scripts/stability\_map.py} $\to$ \texttt{results/} \\
+Original version, corrected & \texttt{field\_function\_creator.F\_creator} (same $F$, verified) \\
+\bottomrule
+\end{longtable}
+
+To reproduce: \texttt{uv run python scripts/stability\_map.py} (about 2 minutes on 4 cores).
+
+% ===========================================================================
+\begin{thebibliography}{9}
+\bibitem{note38} R.~Poo, \emph{Note 38: Reduced drift flux model}, internal notes, 2026.
+\bibitem{dokhane2005} A.~Dokhane, D.~Hennig, R.~Chawla, Rizwan-uddin, Semi-analytical bifurcation
+  analysis of two-phase flow in a heated channel, \emph{Int.\ J.\ Bifurcation and Chaos}
+  \textbf{15}(8) (2005) 2395--2409.
+\bibitem{ruspini2013} L.~C.~Ruspini, \emph{Experimental and numerical investigation on two-phase
+  flow instabilities}, PhD thesis, NTNU, Doctoral theses at NTNU 2013:4.
+\bibitem{fukuda1979} K.~Fukuda, T.~Kobori, Classification of two-phase flow instability by density
+  wave oscillation model, \emph{J.\ Nucl.\ Sci.\ Technol.}\ \textbf{16}(2) (1979) 95--108.
+\bibitem{ishii1971} M.~Ishii, \emph{Thermally induced flow instabilities in two-phase mixtures in
+  thermal equilibrium}, PhD thesis, Georgia Institute of Technology, 1971.
+\bibitem{kuznetsov} Y.~A.~Kuznetsov, \emph{Elements of Applied Bifurcation Theory}, 3rd ed.,
+  Springer, 2004.
+\bibitem{hassard1987} B.~D.~Hassard, A code for Hopf bifurcation analysis of autonomous
+  delay-differential equations, in \emph{Proc.\ Oscillation, Bifurcation and Chaos}, Canadian
+  Mathematical Society, 1987, 447--463.
+\bibitem{hairer} E.~Hairer, S.~P.~Nørsett, G.~Wanner, \emph{Solving Ordinary Differential
+  Equations I}, 2nd ed., Springer, 1993.
+\end{thebibliography}
+
+\end{document}

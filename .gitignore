@@ -8,3 +8,15 @@ wheels/
 
 # Virtual environments
 .venv
+
+# PDFs (third-party articles/theses and compiled documents)
+*.pdf
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

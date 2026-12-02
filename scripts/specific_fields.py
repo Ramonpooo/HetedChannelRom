@@ -50,13 +50,13 @@ s_init = N_rho * Nr * N_pch / (rho_inlet * v_start)
 Fa = F_creator(physical_params_3a)
 
 
-# Adaptación de F al formato requerido por solve_ivp
+# Adapt F to the signature required by solve_ivp
 def ode_system(t, state):
     x, y, z = state
     return Fa(x, y, z)
 
 
-# Condición inicial previamente calculada
+# Initial condition computed above
 initial_state = np.array(
     [
         mu_init,  # x(0)
@@ -66,14 +66,14 @@ initial_state = np.array(
 )
 
 
-# Intervalo temporal
+# Time interval
 t_start = 0.0
 t_end = 1.0
 
 t_eval = np.linspace(t_start, t_end, 2000)
 
 
-# Integración de las EDO
+# Integration of the ODEs
 solution = solve_ivp(
     fun=ode_system,
     t_span=(t_start, t_end),
@@ -83,12 +83,12 @@ solution = solve_ivp(
 )
 
 
-# Segunda componente de la trayectoria
+# Second component of the trajectory
 time = solution.t
 second_component = solution.y[1]
 
 
-# Gráfica de y(t)
+# Plot of y(t)
 plt.plot(time, second_component)
 
 plt.xlabel("Time")

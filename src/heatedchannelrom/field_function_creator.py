@@ -97,7 +97,7 @@ def F_creator(physical_parameters):
         "G21": D1H * (p.N1 - 2 * p.N2 * h),
         "G22": 0.0,
         "G23": 0.0,
-        "G24": rho_inlet * vinlet * D4H - mu * N_rho * Nr * N_pch,
+        "G24": rho_inlet * vinlet * D4H - N_rho * Nr * N_pch,  # integrates to ... - mu*K3 (was mu^2*K3)
     }
 
     # Integrands in phase 2: z in [mu, 1]
@@ -105,11 +105,12 @@ def F_creator(physical_parameters):
         "G31": D1A,
         "G32": D2A,
         "G33": D3A,
-        "G34": ((C0 * j + V_gj) * D4A + N_pch * (Nr - C0 * alpha)),
+        "G34": ((C0 * j + V_gj) * D4A - N_pch * (Nr - C0 * alpha)),  # source term moved to LHS: minus sign
         "G41": rho_m * D1Vm,
         "G42": rho_m * D2Vm,
         "G43": rho_m * D3Vm,
-        "G44": (K4 * rho_m * v_m**2 + K5 * rho_m + K6 * alpha / ((1 - alpha) * rho_m)),
+        "G44": (rho_m * v_m * sp.diff(v_m, z) + K4 * rho_m * v_m**2 + K5 * rho_m),  # + acceleration term;
+        # K6 term is a boundary term [alpha/((1-alpha) rho_m)]_mu^1 (zero for HEM, V_gj = 0), added in B
     }
 
     t1 = time.time()
@@ -226,12 +227,32 @@ def F_creator(physical_parameters):
             dtype=float,
         )
 
+    # Exit / boundary quantities and local losses (Dokhane 2005, eq. 15)
+    param_values = {name: getattr(numerical_params, name) for name in ("K_in", "K_ex", "K6", "rho_inlet")}
+    subs_boundary = {
+        symbol: getattr(numerical_params, symbol.name)
+        for symbol in set().union(alpha.free_symbols, rho_m.free_symbols, v_m.free_symbols)
+        if hasattr(numerical_params, symbol.name)
+    }
+    boundary_values = sp.lambdify(
+        arguments, [sp.sympify(e).subs(subs_boundary) for e in (alpha, rho_m, v_m)], modules="numpy"
+    )
+
+    def extra_pressure_terms(x, y, z):
+        a1, r1, v1 = boundary_values(1.0, x, y, z)
+        a0, r0, _ = boundary_values(x, x, y, z)
+        local = param_values["K_in"] * param_values["rho_inlet"] * y**2 + param_values["K_ex"] * r1 * v1**2
+        drift = 0.0
+        if param_values["K6"]:
+            drift = param_values["K6"] * (a1 / ((1 - a1) * r1) - a0 / ((1 - a0) * r0))
+        return local + drift
+
     def B(x, y, z):
         return np.array(
             [
                 -G24(x, y, z),
                 -G34(x, y, z),
-                Delta_p_ext - G14(x, y, z) - G44(x, y, z),
+                Delta_p_ext - G14(x, y, z) - G44(x, y, z) - extra_pressure_terms(x, y, z),
             ],
             dtype=float,
         )
